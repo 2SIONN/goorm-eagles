@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useId, useState, startTransition } from 'react'
 
 import { postsApi } from '@/api/posts'
+import { LikeButton } from '@/components/ui/LikeButton'
 
 export default function GuestbookPage() {
   const qc = useQueryClient()
@@ -15,6 +16,7 @@ export default function GuestbookPage() {
   const [body, setBody] = useState('')
   const [tagsInput, setTagsInput] = useState('')
   const [clientError, setClientError] = useState('')
+  const id = useId()
 
   const resetForm = () => {
     setTitle('')
@@ -31,25 +33,26 @@ export default function GuestbookPage() {
     staleTime: 30_000,
   })
 
-  // 글 작성 useMutation
+  // 글 작성 useMutation (낙관 삽입)
   const createPost = useMutation({
     mutationKey: ['post-create'],
     mutationFn: (payload) => postsApi.create(payload),
     onMutate: async (payload) => {
-      // 뮤테이션 실행 직전에(서버에 요청 보내기 전에) 호출
       setClientError('')
-      // 낙관적 업데이트로 넣어둔 임시 데이터가 안전하게 유지하기 위해 응답을 받지 않도록 쿼리 중단
       await qc.cancelQueries({ queryKey: ['posts'] })
       const prev = qc.getQueryData(POSTS_KEY)
-
       // 낙관적 업데이트를 위한 임시 포스트 삽입 (피드 상단)
       const tempId = `temp-${Date.now()}`
+      // const tempId = `temp-${id}`
       const tempPost = {
         _id: tempId,
         title: payload.title,
         body: payload.body,
         tags: payload.tags,
         createdAt: new Date().toISOString(),
+        // 좋아요 기본값(서버 확정 전)
+        likes: 0,
+        liked: false,
       }
       qc.setQueryData(POSTS_KEY, (old) => {
         if (!old) {
@@ -92,7 +95,7 @@ export default function GuestbookPage() {
     },
   })
 
-  // 삭제
+  // 삭제 (낙관 제거)
   const deletePost = useMutation({
     mutationKey: ['post-delete'],
     mutationFn: (id) => postsApi.remove(id),
@@ -121,7 +124,7 @@ export default function GuestbookPage() {
     },
   })
 
-  // ---- 제출 ----
+  // 제출
   const onSubmit = (e) => {
     e.preventDefault()
     if (!title.trim()) {
@@ -137,6 +140,14 @@ export default function GuestbookPage() {
       ),
     ]
     createPost.mutate({ title: title.trim(), body, tags })
+  }
+
+  // 좋아요 후 서버 데이터와 동기화하고 싶다면 invalidate
+  const onLikeSettled = () => {
+    // 가벼운 앱이면 생략 가능. 확정 데이터를 맞추려면 아래 활성화:
+    startTransition(() => {
+      qc.invalidateQueries({ queryKey: ['posts'] })
+    })
   }
 
   return (
@@ -213,20 +224,28 @@ export default function GuestbookPage() {
               <li key={p._id} className="rounded-xl border border-slate-200 p-4">
                 <div className="mb-2 flex items-start justify-between gap-4">
                   <h3 className="text-lg font-semibold">{p.title}</h3>
-                  <button
-                    onClick={() => {
-                      if (confirm('정말 삭제하시겠습니까?')) {
-                        deletePost.mutate(p._id)
-                      }
-                    }}
-                    disabled={deletePost.isPending}
-                    className="rounded-lg border px-3 py-1 text-red-600 hover:bg-red-50 disabled:opacity-60"
-                  >
-                    {deletePost.isPending ? '삭제 중…' : '삭제'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <LikeButton
+                      postId={p._id}
+                      initiallyLiked={Boolean(p.liked)}
+                      initialCount={Number.isFinite(p.likesCount) ? p.likesCount : 0}
+                      onSettled={onLikeSettled}
+                    />
+                    <button
+                      onClick={() => {
+                        if (confirm('정말 삭제하시겠습니까?')) {
+                          deletePost.mutate(p._id)
+                        }
+                      }}
+                      disabled={deletePost.isPending}
+                      className="rounded-lg border px-3 py-1 text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    >
+                      {deletePost.isPending ? '삭제 중…' : '삭제'}
+                    </button>
+                  </div>
                 </div>
 
-                <div className="text-sm text-slate-700 whitespace-pre-wrap">{p.body}</div>
+                <div className="whitespace-pre-wrap text-sm text-slate-700">{p.body}</div>
 
                 {!!p.tags?.length && (
                   <div className="mt-2 flex flex-wrap gap-2 text-xs">
