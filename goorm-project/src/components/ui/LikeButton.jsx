@@ -1,34 +1,36 @@
-import { useMemo, useOptimistic, useTransition } from 'react'
+import { useMemo, useOptimistic, useTransition, useRef } from 'react'
 
 import { postsApi } from '@/api/posts'
 
 function normalizeLikeRes(res) {
-  // 서버가 likes | count | likeCount 중 무엇을 주든 흡수
-  const likes = Number(res?.likes ?? res?.count ?? res?.likeCount ?? 0) || 0
-  const liked = !!res?.liked
+  const src = res?.data ?? res
+  const likes = Number(src?.likes ?? src?.likesCount ?? src?.count ?? src?.likeCount ?? 0) || 0
+  const liked = !!src?.liked
   return { liked, likes }
 }
 
 export function LikeButton({ postId, initiallyLiked = false, initialCount = 0, onSettled }) {
   const [isPending, startTrans] = useTransition()
+  const lastReqIdRef = useRef(0)
 
-  // ✅ base는 "서버 스냅샷" → 참조 안정화 필수
   const base = useMemo(
-    () => ({ liked: !!initiallyLiked, likes: Number(initialCount) || 0 }),
+    () => ({ liked: !!initiallyLiked, likes: Number(initialCount) || 0, error: null }),
     [initiallyLiked, initialCount]
   )
 
-  // ✅ 액션을 타입으로 구분 (가독성↑, 버그↓)
   const [optimistic, setOptimistic] = useOptimistic(base, (curr, action) => {
     switch (action?.type) {
       case 'sync': {
         const snap = normalizeLikeRes(action.payload)
-        return { liked: snap.liked, likes: snap.likes }
+        return { ...curr, liked: snap.liked, likes: snap.likes, error: null }
       }
       case 'toggle': {
         const nextLike = !!action.like
         const delta = nextLike === curr.liked ? 0 : nextLike ? +1 : -1
-        return { liked: nextLike, likes: (Number(curr.likes) || 0) + delta }
+        return { ...curr, liked: nextLike, likes: (Number(curr.likes) || 0) + delta, error: null }
+      }
+      case 'error': {
+        return { ...curr, error: action.error ?? 'update_failed' }
       }
       default:
         return curr
@@ -39,24 +41,25 @@ export function LikeButton({ postId, initiallyLiked = false, initialCount = 0, o
     const nextLike = !optimistic.liked
 
     startTrans(async () => {
-      // 1) 먼저 낙관 토글
       setOptimistic({ type: 'toggle', like: nextLike })
 
-      let ok = true
-      let error
+      const reqId = ++lastReqIdRef.current
+      let ok = true,
+        error
 
       try {
-        // 2) 서버 호출
         const res = await postsApi.like(postId, { like: nextLike })
-        // 3) 서버 스냅샷으로 동기화 (키 이름이 달라도 OK)
-        setOptimistic({ type: 'sync', payload: res })
+        if (reqId === lastReqIdRef.current) {
+          setOptimistic({ type: 'sync', payload: res })
+        }
       } catch (e) {
         ok = false
         error = e
-        // 4) 실패 시 롤백 (반대 토글)
-        setOptimistic({ type: 'toggle', like: !nextLike })
+        if (reqId === lastReqIdRef.current) {
+          setOptimistic({ type: 'toggle', like: !nextLike }) // 롤백
+          setOptimistic({ type: 'error', error: e?.message ?? 'update_failed' })
+        }
       } finally {
-        // 5) 상위 통지 (한 번만)
         onSettled?.({ ok, error })
       }
     })
@@ -66,13 +69,19 @@ export function LikeButton({ postId, initiallyLiked = false, initialCount = 0, o
     <button
       onClick={onToggle}
       disabled={isPending}
+      data-state={optimistic.liked ? 'on' : 'off'}
       className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 disabled:opacity-60"
       aria-pressed={optimistic.liked}
+      aria-label={optimistic.liked ? '좋아요 취소' : '좋아요'}
       title={optimistic.liked ? '좋아요 취소' : '좋아요'}
     >
       <span>{optimistic.liked ? '❤️' : '🤍'}</span>
       <span className="text-sm">{optimistic.likes}</span>
       {isPending && <span className="text-xs text-slate-500">업데이트 중…</span>}
+      {optimistic.error && !isPending && <span className="text-xs text-red-500">실패</span>}
+      <span aria-live="polite" className="sr-only">
+        좋아요 수 {optimistic.likes}개
+      </span>
     </button>
   )
 }
