@@ -44,6 +44,8 @@ export async function http(url, { method = 'GET', body, withAuth } = {}) {
     const data = res?.data || {}
 
     const error = new Error(data?.error?.message || data?.message || 'Request failed')
+
+    console.log(error)
     error.data = data
     error.status = res?.status
     throw error

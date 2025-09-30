@@ -12,7 +12,6 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
 
   return (
     <>
-      {/* Desktop */}
       <aside
         id="app-sidebar"
         className="sticky top-5 hidden h-[calc(100dvh-2.5rem)] rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:block dark:border-zinc-800 dark:bg-zinc-900"
@@ -21,8 +20,6 @@ export default function Sidebar({ open = false, onClose = () => {} }) {
         <h2 className="mb-3 px-2 text-sm font-semibold text-gray-700 dark:text-zinc-200">메뉴</h2>
         <SidebarLinks className="px-1" />
       </aside>
-
-      {/* Mobile */}
       <div
         className={`fixed inset-0 z-50 md:hidden transition ${open ? 'visible' : 'invisible'}`}
         aria-hidden={!open}
@@ -61,6 +58,8 @@ function SidebarLinks({ className = '', onNavigate }) {
     { to: ROUTES.MEMBER.PROFILE, label: '프로필' },
     { to: ROUTES.PRACTICE.THEME, label: '테마' },
     { to: ROUTES.PRACTICE.AUTH, label: '인증 테스트' },
+    { to: ROUTES.PRACTICE.BadThemeDemo, label: 'BadThemeDemo' },
+    { to: ROUTES.PRACTICE.GoodThemeDemo, label: 'GoodThemeDemo' },
     { to: ROUTES.POST.ROOT, label: '포스트' },
     { to: ROUTES.GUESTBOOK, label: '방명록' },
   ]

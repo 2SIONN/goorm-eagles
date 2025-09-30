@@ -15,6 +15,8 @@ export const ROUTES = {
     PRACTICE: '/practice',
     THEME: '/theme',
     AUTH: '/auth',
+    BadThemeDemo: '/bad-theme-demo',
+    GoodThemeDemo: '/good-theme-demo',
   },
   POST: {
     ROOT: '/posts',

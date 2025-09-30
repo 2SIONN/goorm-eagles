@@ -170,7 +170,7 @@ export default function PollAB() {
               총 투표수: <b>{total}</b>
             </div>
             <div>
-              상태:{' '}
+              상태:
               {myChoice ? (
                 <span className="font-medium text-slate-900">투표 완료 ({myChoice})</span>
               ) : (

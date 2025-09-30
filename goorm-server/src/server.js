@@ -14,6 +14,26 @@ import postRoutes from "./routes/posts.js";
 
 const app = express();
 
+/** 5) CORS (개발: 정확한 origin 지정 권장) */
+const allowlist = (process.env.CORS_ORIGINS || "")
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
+// 예: .env → CORS_ORIGINS=http://localhost:5173
+
+const corsOptions = {
+  origin(origin, cb) {
+    // Postman 등 origin 없는 경우 허용(필요 시 조정)
+    if (!origin) return cb(null, true)
+    if (allowlist.includes(origin)) return cb(null, true)
+    cb(new Error(`Not allowed by CORS: ${origin}`))
+  },
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  credentials: true, // 쿠키/인증 사용 시
+}
+app.use(cors(corsOptions));
+
 /** 1) 프록시 환경일 경우 클라이언트 IP 인식 (rate-limit 정확도↑) */
 app.set("trust proxy", 1);
 
@@ -27,19 +47,14 @@ app.use(morgan("dev"));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+  
+// const corsOptions = {
+//   origin: allowlist.length ? allowlist : false, // 비어 있으면 차단
+//   credentials: true,
+//   methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+//   allowedHeaders: ["Content-Type", "Authorization"],
+// };
 
-/** 5) CORS (개발: 정확한 origin 지정 권장) */
-const allowlist = (process.env.CORS_ORIGINS || "")
-  .split(",")
-  .map(s => s.trim())
-  .filter(Boolean);
-// 예: .env → CORS_ORIGINS=http://localhost:5173
-
-const corsOptions = {
-  origin: allowlist.length ? allowlist : false, // 비어있으면 차단
-  credentials: true,
-};
-app.use(cors(corsOptions));
 
 /** 6) /health는 가볍고 빠르게 응답 (rate-limit 제외) */
 app.get("/health", (_req, res) => res.json({ ok: true }));
