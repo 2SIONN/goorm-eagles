@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 
-import Footer from './Footer.jsx'
-import Header from './Header.jsx'
-import Sidebar from './Sidebar.jsx'
+import Footer from './Footer.js'
+import Header from './Header.js'
+import Sidebar from './Sidebar.js'
 
-export default function Layout({ children }) {
+export default function Layout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const toggle = () => setSidebarOpen((v) => !v)
   const close = () => setSidebarOpen(false)

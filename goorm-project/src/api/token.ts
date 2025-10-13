@@ -1,6 +1,9 @@
-let _token = ''
+let _token = '' // 토큰 문자열
+
+//중복 없이, 삽입 순서 유지되는 Set에 콜백 함수들을 저장 -> 구독자 목록
 const listeners = new Set()
-function notify(value) {
+
+function notify(value: string) {
   for (const fn of listeners) {
     try {
       fn(value)
