@@ -7,11 +7,12 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import unusedImports from 'eslint-plugin-unused-imports'
 import globals from 'globals'
+import tseslint from 'typescript-eslint'
 
 export default defineConfig([
   globalIgnores(['node_modules', 'dist', 'build', '.vite', 'coverage']),
   {
-    files: ['**/*.{js,jsx}', 'src/**/*.{js,jsx}'],
+    files: ['**/*.{js,jsx}', 'src/**/*.{js,jsx}', '**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
     plugins: {
       react,
       import: importPlugin,
@@ -23,6 +24,7 @@ export default defineConfig([
       react.configs.flat.recommended,
       reactRefresh.configs.vite,
       prettierOff,
+      tseslint.configs.recommended,
     ],
     languageOptions: {
       ecmaVersion: 'latest',
